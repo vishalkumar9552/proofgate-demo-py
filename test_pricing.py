@@ -10,6 +10,9 @@ class TestPricing(unittest.TestCase):
         with self.assertRaises(ValueError):
             apply_discount(200, -5)
 
+    def test_zero_percent_discount(self):
+        self.assertEqual(apply_discount(200, 0), 200)
+
 
 if __name__ == "__main__":
     unittest.main()
