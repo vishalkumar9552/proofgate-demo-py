@@ -1132,7 +1132,10 @@ def _normalize_observed_test_triple(tid: str, file_hint: str) -> tuple[str, str,
     cls_part = ""
     m = re.search(r"\(([^)]+)\)", tid)
     if m:
-        cls_part = m.group(1).rsplit(".", 1)[-1]
+        qual = m.group(1)
+        if qual.endswith("." + func_part):
+            qual = qual[: -(len(func_part) + 1)]
+        cls_part = qual.rsplit(".", 1)[-1]
     return (norm_file, cls_part, func_part)
 
 
