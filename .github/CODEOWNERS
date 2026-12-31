@@ -1,0 +1,6 @@
+# ProofGate protected engine & approval paths
+/.chainguard/ @vishalkumar9552
+/.proofgate/ @vishalkumar9552
+/.proofgate-approvals.json @vishalkumar9552
+/.proofgate.yaml @vishalkumar9552
+/.github/workflows/ @vishalkumar9552

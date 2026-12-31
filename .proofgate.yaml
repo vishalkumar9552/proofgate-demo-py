@@ -1,0 +1,5 @@
+# ProofGate Security-Enforced Profile (fail-closed)
+policy: evidence
+fail_on_inconclusive: true
+block_test_only_deletions: true
+oracle_scope: impacted

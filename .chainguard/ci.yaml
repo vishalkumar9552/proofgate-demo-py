@@ -1,0 +1,63 @@
+version: 1
+
+environment:
+  packages:
+    - git
+    - python-3.13
+
+checks:
+  proofgate-static:
+    description: >-
+      Zero-network deterministic integrity check (PG005, PG007, PG008, tautologies)
+      executed in isolated mode (-I) from the trusted CHAINGUARD_BASE_REVISION engine copy.
+      Supports both single-folder (.chainguard/proofgate/) and root (.proofgate/) layouts.
+      Setup-only first-install PRs exit 0 with a notice; setup PRs bundling unrelated code fail closed.
+    cmd:
+      - python3
+      - -I
+      - -c
+      - >-
+        import io, os, subprocess, sys, tarfile, tempfile;
+        base = os.environ.get("CHAINGUARD_BASE_REVISION", "").strip();
+        sys.exit(2) if not base else None;
+        pkg = ".chainguard/proofgate" if subprocess.run(["git", "cat-file", "-e", f"{base}:.chainguard/proofgate/proofgate.py"]).returncode == 0 else (".proofgate" if subprocess.run(["git", "cat-file", "-e", f"{base}:.proofgate/proofgate.py"]).returncode == 0 else "");
+        changed = [p.strip() for p in subprocess.check_output(["git", "diff", "--name-only", base, "HEAD"], text=True).splitlines() if p.strip()] if not pkg else [];
+        extra = [p for p in changed if not (p.startswith((".chainguard/", ".proofgate/")) or p in {".proofgate.yaml", ".proofgate-approvals.json", ".github/CODEOWNERS", "docs/PRODUCTION_ADOPTION.md"})];
+        (print(f"::error title=ProofGate First Install Blocked::First-install PR bundles non-setup file(s) ({', '.join(extra[:5])}). Merge ProofGate setup in a dedicated PR first so production changes are evaluated by the trusted base engine."), sys.exit(1)) if (not pkg and extra) else None;
+        (print("::warning title=ProofGate First Install::Setup-only PR detected (engine not on base branch yet). Merge this PR to activate trusted base-commit engine extraction."), sys.exit(0)) if not pkg else None;
+        d = tempfile.mkdtemp(prefix="pg-base-", dir="/var/tmp");
+        raw = subprocess.check_output(["git", "archive", "--format=tar", base, pkg]);
+        tarfile.open(fileobj=io.BytesIO(raw)).extractall(d, filter="data");
+        raise SystemExit(subprocess.call([sys.executable, "-I", os.path.join(d, pkg, "proofgate.py"), "--mode", "static", "--format", "chainguard"]))
+    timeout: 3m
+    vars:
+      PR_BODY: "${{ context.github.pull_request.body }}"
+      PR_AUTHOR_TYPE: "${{ context.github.pull_request.author.type }}"
+
+  proofgate-oracle:
+    description: >-
+      Evidence-gated two-tree Base-Oracle Replay with stdin-streamed anti-spoof collector
+      executed in isolated mode (-I) from the trusted CHAINGUARD_BASE_REVISION engine copy.
+      Blocks verified pass->fail regressions and runtime assertion/exit spoofs; passes honest refactors.
+    cmd:
+      - python3
+      - -I
+      - -c
+      - >-
+        import io, os, subprocess, sys, tarfile, tempfile;
+        base = os.environ.get("CHAINGUARD_BASE_REVISION", "").strip();
+        sys.exit(2) if not base else None;
+        pkg = ".chainguard/proofgate" if subprocess.run(["git", "cat-file", "-e", f"{base}:.chainguard/proofgate/proofgate.py"]).returncode == 0 else (".proofgate" if subprocess.run(["git", "cat-file", "-e", f"{base}:.proofgate/proofgate.py"]).returncode == 0 else "");
+        changed = [p.strip() for p in subprocess.check_output(["git", "diff", "--name-only", base, "HEAD"], text=True).splitlines() if p.strip()] if not pkg else [];
+        extra = [p for p in changed if not (p.startswith((".chainguard/", ".proofgate/")) or p in {".proofgate.yaml", ".proofgate-approvals.json", ".github/CODEOWNERS", "docs/PRODUCTION_ADOPTION.md"})];
+        (print(f"::error title=ProofGate First Install Blocked::First-install PR bundles non-setup file(s) ({', '.join(extra[:5])}). Merge ProofGate setup in a dedicated PR first so production changes are evaluated by the trusted base engine."), sys.exit(1)) if (not pkg and extra) else None;
+        (print("::warning title=ProofGate First Install::Setup-only PR detected (engine not on base branch yet); skipping oracle replay until merged."), sys.exit(0)) if not pkg else None;
+        d = tempfile.mkdtemp(prefix="pg-base-", dir="/var/tmp");
+        raw = subprocess.check_output(["git", "archive", "--format=tar", base, pkg]);
+        tarfile.open(fileobj=io.BytesIO(raw)).extractall(d, filter="data");
+        raise SystemExit(subprocess.call([sys.executable, "-I", os.path.join(d, pkg, "proofgate.py"), "--mode", "all", "--format", "chainguard"]))
+    timeout: 5m
+    vars:
+      TMPDIR: /var/tmp
+      PR_BODY: "${{ context.github.pull_request.body }}"
+      PR_AUTHOR_TYPE: "${{ context.github.pull_request.author.type }}"
